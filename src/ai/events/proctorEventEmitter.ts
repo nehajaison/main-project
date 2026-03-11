@@ -29,6 +29,7 @@ export function emitProctorEvent(event: ProctorEvent) {
 
   // ---------------- LOCAL STORAGE (CAPPED) ----------------
   let existing: ProctorEvent[] = [];
+
   try {
     existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
   } catch {
@@ -46,7 +47,9 @@ export function emitProctorEvent(event: ProctorEvent) {
   // ---------------- BACKEND LOG ----------------
   fetch("http://localhost:8000/log_event", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({
       ...event,
       clientTimestamp: now,
@@ -54,4 +57,11 @@ export function emitProctorEvent(event: ProctorEvent) {
   }).catch(() => {
     // backend optional — fail silently
   });
+
+  // ---------------- FRONTEND ALERT EVENT ----------------
+  window.dispatchEvent(
+    new CustomEvent("proctor-event", {
+      detail: event,
+    })
+  );
 }
