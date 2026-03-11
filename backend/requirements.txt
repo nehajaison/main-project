@@ -1,6 +1,19 @@
+# ── Web framework ──────────────────────────────────────────
 fastapi
-uvicorn
-pydantic
-ultralytics
+uvicorn[standard]
+pydantic[email]
+
+# ── Database ────────────────────────────────────────────────
+sqlalchemy[asyncio]
+asyncpg               # async PostgreSQL driver
+
+# ── Auth ────────────────────────────────────────────────────
+python-jose[cryptography]   # JWT
+passlib[bcrypt]             # password hashing
+
+# ── AI / CV ─────────────────────────────────────────────────
+ultralytics           # YOLOv8
 opencv-python
 numpy
+mediapipe
+python-dotenv

@@ -3,11 +3,36 @@ import { useExam } from "../context/ExamContext";
 import ProctorSplitView from "../demo/ProctorSplitView";
 import MonacoEditorScreen from "../demo/MonacoEditorScreen";
 
-export default function ExamInterface({ onLogout }: { onLogout: () => void }) {
+interface Props {
+  onLogout:  () => void;
+  studentId: string;
+  token:     string;
+}
+
+export default function ExamInterface({ onLogout, studentId, token }: Props) {
   const { examState } = useExam();
+
+  const authHeaders = {
+    "Content-Type":  "application/json",
+    "Authorization": `Bearer ${token}`,
+  };
 
   useEffect(() => {
     document.documentElement.requestFullscreen().catch(() => {});
+
+    // Mark this student as actively in exam
+    fetch("http://localhost:8000/student/active", {
+      method:  "POST",
+      headers: authHeaders,
+    }).catch(() => {});
+
+    // On unmount (exit exam), mark as exited
+    return () => {
+      fetch("http://localhost:8000/student/exit", {
+        method:  "POST",
+        headers: authHeaders,
+      }).catch(() => {});
+    };
   }, []);
 
   return (
@@ -23,19 +48,19 @@ export default function ExamInterface({ onLogout }: { onLogout: () => void }) {
             Interview Mode
           </span>
         </div>
-
-        <button
-          onClick={onLogout}
-          className="text-sm font-medium text-red-600"
-        >
+        <button onClick={onLogout} className="text-sm font-medium text-red-600">
           Exit Exam
         </button>
       </header>
 
       {/* MAIN */}
       <main className="flex-1">
-        {examState.mode === "interview" && <ProctorSplitView />}
-        {examState.mode === "coding" && <MonacoEditorScreen />}
+        {examState.mode === "interview" && (
+          <ProctorSplitView studentId={studentId} token={token} />
+        )}
+        {examState.mode === "coding" && (
+          <MonacoEditorScreen studentId={studentId} token={token} />
+        )}
       </main>
 
     </div>

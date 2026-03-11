@@ -3,13 +3,23 @@ import { emitProctorEvent } from "../events/proctorEventEmitter";
 
 const FRAME_INTERVAL_MS = 2000;
 
-export function useAIMonitoring(studentId: string) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+interface AIMonitoringOptions {
+  studentId: string;   // numeric string from auth e.g. "3"
+  token:     string;   // JWT access token
+}
 
-  const [micActive, setMicActive] = useState(false);
-  const [cameraReady, setCameraReady] = useState(false);
+export function useAIMonitoring({ studentId, token }: AIMonitoringOptions) {
+  const videoRef     = useRef<HTMLVideoElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const streamRef    = useRef<MediaStream | null>(null);
+
+  const [micActive,    setMicActive]    = useState(false);
+  const [cameraReady,  setCameraReady]  = useState(false);
+
+  const authHeaders = {
+    "Content-Type":  "application/json",
+    "Authorization": `Bearer ${token}`,
+  };
 
   // =========================
   // START CAMERA
@@ -26,15 +36,12 @@ export function useAIMonitoring(studentId: string) {
     setMicActive(stream.getAudioTracks().length > 0);
 
     const video = document.createElement("video");
-    video.srcObject = stream;
-    video.muted = true;
+    video.srcObject  = stream;
+    video.muted      = true;
     video.playsInline = true;
 
     await new Promise<void>((res) => {
-      video.onloadedmetadata = () => {
-        video.play();
-        res();
-      };
+      video.onloadedmetadata = () => { video.play(); res(); };
     });
 
     videoRef.current = video;
@@ -47,13 +54,11 @@ export function useAIMonitoring(studentId: string) {
   // =========================
   function attachVideo() {
     if (!containerRef.current || !videoRef.current) return;
-
     containerRef.current.innerHTML = "";
     containerRef.current.appendChild(videoRef.current);
-
-    videoRef.current.style.width = "100%";
-    videoRef.current.style.height = "100%";
-    videoRef.current.style.objectFit = "contain";
+    videoRef.current.style.width      = "100%";
+    videoRef.current.style.height     = "100%";
+    videoRef.current.style.objectFit  = "contain";
   }
 
   // =========================
@@ -65,14 +70,12 @@ export function useAIMonitoring(studentId: string) {
         emitProctorEvent({
           studentId,
           timestamp: Date.now(),
-          type: "fullscreen_exit",
-          severity: "high",
+          type:      "fullscreen_exit",
+          severity:  "high",
         });
-
         document.documentElement.requestFullscreen().catch(() => {});
       }
     };
-
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, [studentId]);
@@ -86,12 +89,11 @@ export function useAIMonitoring(studentId: string) {
         emitProctorEvent({
           studentId,
           timestamp: Date.now(),
-          type: "tab_switch",
-          severity: "medium",
+          type:      "tab_switch",
+          severity:  "medium",
         });
       }
     };
-
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [studentId]);
@@ -106,41 +108,34 @@ export function useAIMonitoring(studentId: string) {
       const video = videoRef.current;
       if (!video) return;
 
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-
-      const ctx = canvas.getContext("2d");
+      const canvas    = document.createElement("canvas");
+      canvas.width    = video.videoWidth;
+      canvas.height   = video.videoHeight;
+      const ctx       = canvas.getContext("2d");
       if (!ctx) return;
-
       ctx.drawImage(video, 0, 0);
 
-      const frameBase64 = canvas
-        .toDataURL("image/jpeg", 0.85)
-        .split(",")[1];
+      const frameBase64 = canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
 
       try {
         const res = await fetch("http://localhost:8000/detect_objects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            studentId,
-            image: frameBase64,
-          }),
+          method:  "POST",
+          headers: authHeaders,
+          body:    JSON.stringify({ studentId, image: frameBase64 }),
         });
 
-        const detections = await res.json();
+        const data = await res.json();
+        const detections = data.detections ?? data;
         if (!Array.isArray(detections)) return;
 
-        // 🔥 BACKEND IS SOURCE OF TRUTH
         detections.forEach((d: any) => {
           emitProctorEvent({
             studentId,
             timestamp: Date.now(),
-            type: d.type,
-            severity: d.severity ?? "medium",
+            type:      d.type,
+            severity:  d.severity ?? "medium",
             confidence: d.confidence,
-            direction: d.direction,
+            direction:  d.direction,
           });
         });
       } catch (err) {
@@ -149,7 +144,7 @@ export function useAIMonitoring(studentId: string) {
     }, FRAME_INTERVAL_MS);
 
     return () => clearInterval(interval);
-  }, [cameraReady, studentId]);
+  }, [cameraReady, studentId, token]);
 
   // =========================
   // CLEANUP
@@ -161,9 +156,5 @@ export function useAIMonitoring(studentId: string) {
     };
   }, []);
 
-  return {
-    start,
-    containerRef,
-    micActive,
-  };
+  return { start, containerRef, micActive };
 }

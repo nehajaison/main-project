@@ -1,7 +1,12 @@
 import { useExam } from "../context/ExamContext";
 import AIMonitoringPanel from "../components/AIMonitoringPanel";
 
-export default function ProctorSplitView() {
+interface Props {
+  studentId: string;
+  token:     string;
+}
+
+export default function ProctorSplitView({ studentId, token }: Props) {
   const { switchToCoding } = useExam();
 
   return (
@@ -9,7 +14,7 @@ export default function ProctorSplitView() {
 
       {/* LEFT: AI PROCTORING CAMERA */}
       <div className="w-1/2 h-full bg-black">
-        <AIMonitoringPanel />
+        <AIMonitoringPanel studentId={studentId} token={token} />
       </div>
 
       {/* RIGHT: AVATAR / PLACEHOLDER */}
